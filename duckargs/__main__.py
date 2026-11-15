@@ -80,7 +80,8 @@ def duckargs_python():
     try:
         print(generate_python_code())
     except (ValueError, RuntimeError) as e:
-        print(f"Error: {e}")
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
 
 def duckargs_c():
     """
@@ -93,7 +94,8 @@ def duckargs_c():
     try:
         print(generate_c_code())
     except (ValueError, RuntimeError) as e:
-        print(f"Error: {e}")
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
 
 if __name__ == "__main__":
     duckargs_python()

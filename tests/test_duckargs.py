@@ -199,6 +199,35 @@ class TestDuckargs(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("must be one of ['100%', 'b\"c']", result.stdout)
 
+    def _run_cli(self, entry_point, args):
+        """
+        Run a duckargs CLI entry point in a separate process, and return the result
+        """
+        code = f"import sys; from duckargs.__main__ import {entry_point}; sys.argv = sys.argv[1:]; {entry_point}()"
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        return subprocess.run([sys.executable, '-c', code, entry_point] + args, capture_output=True,
+                              text=True, cwd=repo_root)
+
+    def test_cli_exit_status(self):
+        for entry_point in ('duckargs_python', 'duckargs_c'):
+            with self.subTest(entry_point=entry_point):
+                # Invalid arguments: error on stderr, nothing on stdout, non-zero exit status
+                result = self._run_cli(entry_point, ['--foo'])
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('Error: long option (--foo) is not allowed without short option', result.stderr)
+
+                # Valid arguments: generated code on stdout, zero exit status
+                result = self._run_cli(entry_point, ['-a', '--apple', '5'])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('apple', result.stdout)
+                self.assertEqual(result.stderr, '')
+
+                # No arguments: usage text, zero exit status
+                result = self._run_cli(entry_point, [])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('Erik K. Nyquist', result.stdout)
+
     def test_reserved_word_rename_collision(self):
         # Renaming a reserved word must not silently collide with another option
         for gen in (generate_python_code, generate_c_code):
