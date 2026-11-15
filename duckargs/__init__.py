@@ -55,22 +55,19 @@ class ArgType(object):
     STRING = "str"
 
 
+# Values are copied verbatim into generated code, so a value is only treated as a
+# number if it is a valid numeric literal in both python and C. This rules out
+# things that python's int() / float() accept, such as 'nan', 'inf', '1_000',
+# non-ASCII digits, and decimal ints with leading zeros (a syntax error in python,
+# and octal in C).
+_INT_RGX = re.compile(r"[+-]?(0|[1-9][0-9]*|0[xX][0-9a-fA-F]+)")
+_FLOAT_RGX = re.compile(r"[+-]?([0-9]+\.[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?|[+-]?[0-9]+[eE][+-]?[0-9]+")
+
 def _is_int(arg):
-    ret = True
+    return _INT_RGX.fullmatch(arg) is not None
 
-    try:
-        intval = int(arg)
-    except ValueError:
-        if ((len(arg) >= 3) and (arg[:2].lower() == "0x")) or \
-           ((len(arg) >= 4) and (arg[:3].lower() == "-0x")):
-            try:
-                intval = int(arg, 16)
-            except ValueError:
-                ret = False
-        else:
-            ret = False
-
-    return ret
+def _is_float(arg):
+    return _FLOAT_RGX.fullmatch(arg) is not None
 
 def _c_string(value, is_format=False):
     """
@@ -146,13 +143,8 @@ class CmdlineOpt(object):
         if _is_int(self.value):
             self.type = ArgType.INT
 
-        if self.type is None:
-            try:
-                fltval = float(self.value)
-            except ValueError:
-                pass
-            else:
-                self.type = ArgType.FLOAT
+        if (self.type is None) and _is_float(self.value):
+            self.type = ArgType.FLOAT
 
         if self.type is None:
             if ('FILE' == self.value) or os.path.isfile(self.value):

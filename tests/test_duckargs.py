@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-from duckargs import generate_python_code, generate_c_code
+from duckargs import generate_python_code, generate_c_code, process_args, ArgType
 
 
 TEST_DATA_DIR = os.path.join(os.path.dirname(__file__), "test_data")
@@ -134,6 +134,32 @@ class TestDuckargs(unittest.TestCase):
                           '-l', '--line', 'two\nlines']
 
     SPECIAL_CHARS_DEFAULTS = ["it's", 'say"hi"', 'C:\\dir\\', '100%', 'two\nlines']
+
+    def test_numeric_type_detection(self):
+        # Values are only numeric if they are valid literals in both python and C
+        expected_types = {
+            ArgType.INT: ['0', '-0', '+5', '-12', '123', '0x1F', '-0X1f'],
+            ArgType.FLOAT: ['1.5', '1e5', '1E-3', '.5', '5.', '012.5', '2.5e+3'],
+            ArgType.STRING: ['nan', 'inf', 'Infinity', '1_000', '1_000.5', '0x_1f', '012',
+                             '007', ' 5', '٣', '0x', '1e', '.', '1.5.5'],
+        }
+
+        for argtype, values in expected_types.items():
+            for value in values:
+                with self.subTest(value=value):
+                    opts = process_args(lambda x: False, ['duckargs', '-v', '--val', value])
+                    self.assertEqual(opts[0].type, argtype)
+
+    def test_non_numeric_values_generated_code_runs(self):
+        values = ['nan', 'inf', '1_000', '012']
+        args = ['duckargs']
+        for i, value in enumerate(values):
+            args += [f'-{chr(ord("a") + i)}', value]
+
+        code = generate_python_code(args)
+        result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.split(), values)
 
     def test_special_chars_python_generated_code_runs(self):
         code = generate_python_code(self.SPECIAL_CHARS_ARGS)
