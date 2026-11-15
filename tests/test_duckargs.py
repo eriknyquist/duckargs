@@ -221,12 +221,34 @@ class TestDuckargs(unittest.TestCase):
                 result = self._run_cli(entry_point, ['-a', '--apple', '5'])
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn('apple', result.stdout)
+                self.assertNotIn(entry_point, result.stdout)
                 self.assertEqual(result.stderr, '')
 
                 # No arguments: usage text, zero exit status
                 result = self._run_cli(entry_point, [])
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn('Erik K. Nyquist', result.stdout)
+
+    def test_positional_numbering_not_affected_by_previous_error(self):
+        # A failed call must not affect the generated names in the next call
+        for gen in (generate_python_code, generate_c_code):
+            with self.subTest(gen=gen.__name__):
+                self.assertRaises(ValueError, gen, ['duckargs', '1', '2', '--bad'])
+                code = gen(['duckargs', '3'])
+                self.assertIn('positional_arg0', code)
+                self.assertNotIn('positional_arg1', code)
+
+    def test_default_argv_read_at_call_time(self):
+        # When no argv is passed, sys.argv must be read when called, not when duckargs was imported
+        os.environ["DUCKARGS_COMMENT"] = "0"
+        saved_argv = sys.argv
+        try:
+            sys.argv = ['duckargs', '-a', '--apple', '5']
+            self.assertEqual(generate_python_code(), generate_python_code(['duckargs', '-a', '--apple', '5']))
+            self.assertEqual(generate_c_code(), generate_c_code(['duckargs', '-a', '--apple', '5']))
+            self.assertIn('apple', generate_python_code())
+        finally:
+            sys.argv = saved_argv
 
     def test_reserved_word_rename_collision(self):
         # Renaming a reserved word must not silently collide with another option
