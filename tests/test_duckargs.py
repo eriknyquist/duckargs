@@ -1,4 +1,5 @@
 import os
+import subprocess
 import sys
 import unittest
 
@@ -112,6 +113,18 @@ class TestDuckargs(unittest.TestCase):
 
     def test_reserved_words_python_c(self):
         self._run_c_test("reserved_words_python")
+
+    def test_reserved_words_python_positional_python(self):
+        self._run_python_test("reserved_words_python_positional")
+
+    def test_reserved_words_python_generated_code_runs(self):
+        # Generated code must store renamed options under the name it later reads
+        os.environ["DUCKARGS_COMMENT"] = "0"
+        code = generate_python_code(['duckargs', 'float', '-i', '--int', '5', '-c', '--class'])
+        result = subprocess.run([sys.executable, '-c', code, 'posval', '-i', '7', '--class'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.split(), ['posval', '7', 'True'])
 
     def test_reserved_words_c_python(self):
         self._run_python_test("reserved_words_c")

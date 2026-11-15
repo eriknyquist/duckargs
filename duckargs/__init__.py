@@ -319,15 +319,21 @@ def _generate_python_code_line(opt):
             funcargs += f", type={opt.type}"
 
     elif opt.is_positional():
-        if opt.value.isidentifier():
-            funcargs = f"'{opt.value}'"
-        else:
-            funcargs = f"'{opt.var_name}'"
+        # argparse uses the positional name as the attribute name, so it must
+        # match var_name (which may have been changed to avoid a reserved word)
+        funcargs = f"'{opt.var_name}'"
 
         if opt.type is not ArgType.STRING:
             funcargs += f", type={opt.type}"
     else:
         raise RuntimeError('Invalid options provided')
+
+    if not opt.is_positional():
+        # If var_name differs from the attribute name argparse would derive from
+        # the option strings (e.g. '--int' renamed to 'intval'), set dest explicitly
+        argparse_dest = (opt.longopt or opt.opt).lstrip('-').replace('-', '_')
+        if argparse_dest != opt.var_name:
+            funcargs += f", dest='{opt.var_name}'"
 
     if opt.type is not None:
         if opt.type == ArgType.INT:
