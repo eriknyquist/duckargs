@@ -103,7 +103,7 @@ class CmdlineOpt(object):
     SUCCESS_AND_FULL = 1
     FAILURE = 2
 
-    nonalpha_rgx = re.compile("[^0-9a-zA-Z\-\_]")
+    nonalpha_rgx = re.compile(r"[^0-9a-zA-Z\-\_]")
 
     def __init__(self):
         self.value = None
