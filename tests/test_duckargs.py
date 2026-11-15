@@ -126,6 +126,15 @@ class TestDuckargs(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.split(), ['posval', '7', 'True'])
 
+    def test_reserved_word_rename_collision(self):
+        # Renaming a reserved word must not silently collide with another option
+        for gen in (generate_python_code, generate_c_code):
+            for args in (['duckargs', '-i', '--int', '5', '-j', '--intval', '6'],
+                         ['duckargs', '-j', '--intval', '6', '-i', '--int', '5'],
+                         ['duckargs', 'int', 'intval']):
+                with self.assertRaisesRegex(ValueError, "'int' is a reserved word"):
+                    gen(args)
+
     def test_reserved_words_c_python(self):
         self._run_python_test("reserved_words_c")
 

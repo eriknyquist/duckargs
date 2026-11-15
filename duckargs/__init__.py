@@ -245,10 +245,23 @@ def process_args(reserved_str_check, argv=sys.argv):
     seen_longopt_names = {}
 
     for o in ret:
+        orig_var_name = o.var_name
+        if reserved_str_check(o.var_name):
+            # If var_name is a reserved word for generated language, append 'val'.
+            # So if you pass '-i --int', for example, the var name will be 'intval'.
+            # This must happen before the duplicate check, since the new name
+            # may collide with another option (e.g. '-i --int' and '-j --intval')
+            o.var_name += "val"
+
         if o.var_name in seen_attr_names:
+            renamed = [n for n in (seen_attr_names[o.var_name], orig_var_name) if n != o.var_name]
+            if renamed:
+                raise ValueError(f"Option '{o.var_name}' was defined more than once "
+                                 f"('{renamed[0]}' is a reserved word, and was renamed to '{o.var_name}')")
+
             raise ValueError(f"Option '{o.var_name}' was defined more than once")
         else:
-            seen_attr_names[o.var_name] = None
+            seen_attr_names[o.var_name] = orig_var_name
 
         if o.opt is not None:
             if o.opt in seen_opt_names:
@@ -261,11 +274,6 @@ def process_args(reserved_str_check, argv=sys.argv):
                 raise ValueError(f"Long option '{o.longopt}' was defined more than once")
             else:
                 seen_longopt_names[o.opt] = None
-
-        if reserved_str_check(o.var_name):
-            # If var_name is a reserved word for generated language, append 'val'.
-            # So if you pass '-i --int', for example, the var name will be 'intval'
-            o.var_name += "val"
 
     return ret
 
