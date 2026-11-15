@@ -13,7 +13,7 @@ def main():
 
     suite = unittest.TestLoader().discover("tests")
     t = unittest.TextTestRunner(verbosity = 2)
-    t.run(suite)
+    result = t.run(suite)
 
     cov.stop()
     pc = cov.report()
@@ -21,7 +21,10 @@ def main():
     exit_code = 0
     msg = ""
 
-    if pc < float(MIN_COVERAGE_PERCENT):
+    if not result.wasSuccessful():
+        msg = "ERROR!! One or more tests failed."
+        exit_code = 1
+    elif pc < float(MIN_COVERAGE_PERCENT):
         msg = f"ERROR!! Test coverage is {pc:.4f}% (must be at least {MIN_COVERAGE_PERCENT}%)."
         exit_code = 1
     else:

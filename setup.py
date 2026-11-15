@@ -1,5 +1,6 @@
 import unittest
 import os
+import sys
 from setuptools import setup
 from distutils.core import Command
 
@@ -20,7 +21,11 @@ class RunDuckargsTests(Command):
     def run(self):
         suite = unittest.TestLoader().discover("tests")
         t = unittest.TextTestRunner(verbosity = 2)
-        t.run(suite)
+        result = t.run(suite)
+
+        # Exit with a non-zero status if any tests failed, so CI fails too
+        if not result.wasSuccessful():
+            sys.exit(1)
 
 with open(README, 'r') as f:
     long_description = f.read()
