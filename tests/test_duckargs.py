@@ -1,6 +1,8 @@
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 from duckargs import generate_python_code, generate_c_code
@@ -125,6 +127,51 @@ class TestDuckargs(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.split(), ['posval', '7', 'True'])
+
+    # Values containing characters that must be escaped in generated code
+    SPECIAL_CHARS_ARGS = ['duckargs', '-n', '--name', "it's", '-q', '--quote', 'say"hi"',
+                          '-p', '--path', 'C:\\dir\\', '-m', '--mode', '100%,b"c',
+                          '-l', '--line', 'two\nlines']
+
+    SPECIAL_CHARS_DEFAULTS = ["it's", 'say"hi"', 'C:\\dir\\', '100%', 'two\nlines']
+
+    def test_special_chars_python_generated_code_runs(self):
+        code = generate_python_code(self.SPECIAL_CHARS_ARGS)
+        result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, '\n'.join(self.SPECIAL_CHARS_DEFAULTS) + '\n')
+
+        result = subprocess.run([sys.executable, '-c', code, '-m', 'b"c'], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[3], 'b"c')
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_special_chars_c_generated_code_runs(self):
+        code = generate_c_code(self.SPECIAL_CHARS_ARGS)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            src_path = os.path.join(tmpdir, 'prog.c')
+            exe_path = os.path.join(tmpdir, 'prog')
+            with open(src_path, 'w') as fh:
+                fh.write(code)
+
+            result = subprocess.run(['gcc', '-Wall', '-Werror', '-o', exe_path, src_path],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            result = subprocess.run([exe_path], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            expected = ''.join([f"{name}: {val}\n" for name, val in
+                                zip(['name', 'quote', 'path', 'mode', 'line'], self.SPECIAL_CHARS_DEFAULTS)])
+            self.assertEqual(result.stdout.strip(), expected.strip())
+
+            result = subprocess.run([exe_path, '-m', 'b"c'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('mode: b"c\n', result.stdout)
+
+            result = subprocess.run([exe_path, '-m', 'bogus'], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("must be one of ['100%', 'b\"c']", result.stdout)
 
     def test_reserved_word_rename_collision(self):
         # Renaming a reserved word must not silently collide with another option
