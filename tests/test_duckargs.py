@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from duckargs import generate_python_code, generate_c_code, process_args, ArgType
 
@@ -12,9 +13,11 @@ TEST_DATA_DIR = os.path.join(os.path.dirname(__file__), "test_data")
 
 class TestDuckargs(unittest.TestCase):
     def setUp(self):
-        # Set default env. var values
-        os.environ["DUCKARGS_PRINT"] = "1"
-        os.environ["DUCKARGS_COMMENT"] = "1"
+        # Set default env. var values. The whole environment is restored after each test,
+        # including any changes made by the test itself
+        env_patcher = mock.patch.dict(os.environ, {"DUCKARGS_PRINT": "1", "DUCKARGS_COMMENT": "1"})
+        env_patcher.start()
+        self.addCleanup(env_patcher.stop)
 
     def _run_python_test(self, test_dir_name):
         test_dir_path = os.path.join(TEST_DATA_DIR, test_dir_name)
