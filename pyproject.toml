@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "duckargs"
+dynamic = ["version"]
+description = 'Code generation tool, creates python / C programs that parse command line arguments. Say goodbye to starting each project by reading "argparse" / "getopt.h" docs.'
+readme = "README.rst"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Erik Nyquist", email = "eknyquist@gmail.com"}]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
+    "Intended Audience :: Information Technology",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+
+[project.urls]
+Homepage = "http://github.com/eriknyquist/duckargs"
+Documentation = "https://github.com/eriknyquist/duckargs"
+Issues = "https://github.com/eriknyquist/duckargs/issues"
+Contributions = "https://github.com/eriknyquist/duckargs/pulls"
+
+[project.scripts]
+duckargs = "duckargs.__main__:duckargs_python"
+duckargs-c = "duckargs.__main__:duckargs_c"
+duckargs-python = "duckargs.__main__:duckargs_python"
+
+[tool.setuptools]
+packages = ["duckargs"]
+
+[tool.setuptools.dynamic]
+version = {attr = "duckargs.__version__"}

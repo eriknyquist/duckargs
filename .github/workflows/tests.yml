@@ -1,29 +1,36 @@
 name: Tests
-on: [push, workflow_dispatch]
+on: [push, pull_request, workflow_dispatch]
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: Python ${{ matrix.python-version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
 
     strategy:
+      # Keep running the remaining jobs when one fails, so that all failures are reported
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest]
         # Run in all these versions of Python
-        python-version: ['3.8', '3.9', '3.10']
+        python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
 
     steps:
         # Checkout the latest code from the repo
       - name: Checkout repo
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
         # Setup which version of Python to use
       - name: Set Up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v2
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
         # Display the Python version being used
       - name: Display Python version
         run: python -c "import sys; print(sys.version)"
-        # Install the package using the setup.py
+        # Display the C compiler version (tests that compile generated C code are skipped without gcc)
+      - name: Display gcc version
+        run: gcc --version || echo "gcc not found, C compilation tests will be skipped"
+        # Install the package
       - name: Install package
-        run: python setup.py install
+        run: python -m pip install .
         # Run the tests
       - name: Run tests
-        run: python setup.py test
+        run: python -m unittest discover tests -v

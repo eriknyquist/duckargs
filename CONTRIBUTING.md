@@ -4,7 +4,7 @@ You will need to install packages required for development by doing `pip install
 Please ensure that all existing tests pass, new test(s) are added if required, and the code coverage
 check passes.
 
-1. Run tests with `python setup.py test`.
+1. Run tests with `python -m unittest discover tests -v`.
 1. Run tests and and generate code coverage report with `python code_coverage.py`
   (this script will report an error if coverage is below 95%)
 
