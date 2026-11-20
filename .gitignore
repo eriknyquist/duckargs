@@ -1,0 +1,23 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+venv/
+.venv/
+
+# Build and packaging output
+build/
+dist/
+*.egg-info/
+
+# Coverage output
+.coverage
+htmlcov/
+
+# Compiled programs (e.g. from testing generated C code)
+a.out
+*.exe
+
+# Claude Code scratch files
+.claude-tmp/
