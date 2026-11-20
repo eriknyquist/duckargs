@@ -250,6 +250,15 @@ class TestDuckargs(unittest.TestCase):
         finally:
             sys.argv = saved_argv
 
+    def test_choices_parsing(self):
+        # Comma-separated string values are parsed into choices, for options and positionals
+        opts = process_args(lambda x: False, ['duckargs', 'x,y', 'pos', '-m', '--mode', 'a,b,c',
+                                              '-s', 'single', '-i', '5', '-f'])
+        self.assertEqual([o.choices for o in opts], [['x', 'y'], None, ['a', 'b', 'c'], None, None, None])
+
+        # The original value is left unchanged
+        self.assertEqual(opts[2].value, 'a,b,c')
+
     def test_reserved_word_rename_collision(self):
         # Renaming a reserved word must not silently collide with another option
         for gen in (generate_python_code, generate_c_code):

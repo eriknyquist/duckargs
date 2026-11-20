@@ -111,6 +111,7 @@ class CmdlineOpt(object):
         self.type = None
         self.var_name = None
         self.desc = None
+        self.choices = None
 
     def finalize(self, positional_counter):
         """
@@ -151,6 +152,12 @@ class CmdlineOpt(object):
                 self.type = ArgType.FILE
             else:
                 self.type = ArgType.STRING
+
+                # A comma-separated string value defines the allowed choices,
+                # and the first choice is the default value
+                choices = self.value.split(',')
+                if len(choices) > 1:
+                    self.choices = choices
 
     def add_arg(self, arg):
         """
@@ -326,11 +333,9 @@ def _generate_python_code_line(opt):
     elif opt.is_option():
         funcargs = opt.opttext()
         if opt.type == ArgType.STRING:
-            # Check if string argument has comma-separated choices
-            choices = opt.value.split(',')
-            if len(choices) > 1:
-                funcargs += f", choices={choices}"
-                value = repr(choices[0])
+            if opt.choices is not None:
+                funcargs += f", choices={opt.choices}"
+                value = repr(opt.choices[0])
             else:
                 value = repr(opt.value)
 
@@ -449,16 +454,16 @@ def _generate_c_opt_lines(arg, desc=None, optarg='optarg'):
     elif ArgType.STRING == arg.type:
         ret.append(f"{arg.var_name} = {optarg};")
 
-        if type(arg.value) == list:
-            ret.append(f"for (int i = 0; i < {len(arg.value)}; i++)")
+        if arg.choices is not None:
+            ret.append(f"for (int i = 0; i < {len(arg.choices)}; i++)")
             ret.append(f"{{")
             ret.append(f"    if (0 == strcmp({arg.var_name}_choices[i], {arg.var_name}))")
             ret.append(f"    {{")
             ret.append(f"        break;")
             ret.append(f"    }}")
-            ret.append(f"    if (i == {len(arg.value) - 1})")
+            ret.append(f"    if (i == {len(arg.choices) - 1})")
             ret.append(f"    {{")
-            errmsg = _c_string(f"{desc} must be one of {arg.value}\n", is_format=True)
+            errmsg = _c_string(f"{desc} must be one of {arg.choices}\n", is_format=True)
             ret.append(f"        printf({errmsg});")
             ret.append(f"        return -1;")
             ret.append(f"    }}")
@@ -607,9 +612,9 @@ def _generate_c_usage_code(processed_args):
             if opt.is_flag():
                 right_col = f"{opt.desc} flag\\n\""
             else:
-                if type(opt.value) == list:
+                if opt.choices is not None:
                     right_col = f"A string value (default: %s)\\n\", {opt.var_name} ? {opt.var_name} : \"null\""
-                    choices = '|'.join(opt.value)
+                    choices = '|'.join(opt.choices)
                     arg = f" [{_c_string(choices, True)[1:-1]}]"
                 elif ArgType.INT == opt.type:
                     right_col = f"An int value (default: %ld)\\n\", {opt.var_name}"
@@ -689,15 +694,11 @@ def generate_c_code(argv=None):
             if arg.type == ArgType.FILE:
                 if arg.value == "FILE":
                     value = "NULL"
-            else:
-                # ArgType.STRING
-                choices = arg.value.split(',')
-                if len(choices) > 1:
-                    arg.value = choices
-                    value = _c_string(choices[0])
-                    choicestrings = ", ".join([_c_string(c) for c in choices])
-                    decls += f"static char *{arg.var_name}_choices[] = {{{choicestrings}}};\n"
-                    has_choices = True
+            elif arg.choices is not None:
+                value = _c_string(arg.choices[0])
+                choicestrings = ", ".join([_c_string(c) for c in arg.choices])
+                decls += f"static char *{arg.var_name}_choices[] = {{{choicestrings}}};\n"
+                has_choices = True
 
         decls += f"static {typename} {varname} = {value};\n"
 
