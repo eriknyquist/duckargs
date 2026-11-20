@@ -45,6 +45,7 @@ static struct option long_options[] =
     {"bbb", required_argument, NULL, 'b'},
     {"ii", required_argument, NULL, 'i'},
     {"qqqqsdgvs", no_argument, NULL, 'q'},
+    {"help", no_argument, NULL, 'h'},
     {NULL, 0, NULL, 0}
 };
 
@@ -54,6 +55,7 @@ void print_usage(void)
     printf("USAGE:\n\n");
     printf("program_name [OPTIONS] pos1 pos2 pos3 pos4 pos5 pos6 pos7 pos8 pos9 pos10\n");
     printf("\nOPTIONS:\n\n");
+    printf("-h --help          Show this help text and exit\n");
     printf("-a --aye [int]     An int value (default: %ld)\n", aye);
     printf("-w --yyy           yyy flag\n");
     printf("-k [float]         A float value (default: %.2f)\n", k);
@@ -77,7 +79,7 @@ int parse_args(int argc, char *argv[])
     char *endptr = NULL;
     int ch;
 
-    while ((ch = getopt_long(argc, argv, "a:wk:l:odv:szc:b:i:qyr", long_options, NULL)) != -1)
+    while ((ch = getopt_long(argc, argv, "a:wk:l:odv:szc:b:i:qyrh", long_options, NULL)) != -1)
     {
         switch (ch)
         {
@@ -171,12 +173,23 @@ int parse_args(int argc, char *argv[])
                 r = true;
                 break;
             }
+            case 'h':
+            {
+                print_usage();
+                exit(0);
+            }
+            case '?':
+            {
+                print_usage();
+                return -1;
+            }
         }
     }
 
     if (argc < (optind + 10))
     {
         printf("Missing positional arguments\n");
+        print_usage();
         return -1;
     }
 
@@ -214,12 +227,6 @@ int parse_args(int argc, char *argv[])
 
 int main(int argc, char *argv[])
 {
-    if (argc < 11)
-    {
-        print_usage();
-        return -1;
-    }
-
     int ret = parse_args(argc, argv);
     if (0 != ret)
     {
@@ -254,4 +261,3 @@ int main(int argc, char *argv[])
 
     return 0;
 }
-

@@ -35,6 +35,7 @@ static struct option long_options[] =
     {"global", no_argument, NULL, 'g'},
     {"del", no_argument, NULL, 'u'},
     {"class", no_argument, NULL, 'b'},
+    {"help", no_argument, NULL, 'h'},
     {NULL, 0, NULL, 0}
 };
 
@@ -44,6 +45,7 @@ void print_usage(void)
     printf("USAGE:\n\n");
     printf("program_name [OPTIONS]\n");
     printf("\nOPTIONS:\n\n");
+    printf("-h --help           Show this help text and exit\n");
     printf("-i --int [int]      An int value (default: %ld)\n", intval);
     printf("-f --float [float]  A float value (default: %.2f)\n", floatval);
     printf("-d --dict           dict flag\n");
@@ -65,7 +67,7 @@ int parse_args(int argc, char *argv[])
     char *endptr = NULL;
     int ch;
 
-    while ((ch = getopt_long(argc, argv, "i:f:dtrlnqcygub", long_options, NULL)) != -1)
+    while ((ch = getopt_long(argc, argv, "i:f:dtrlnqcygubh", long_options, NULL)) != -1)
     {
         switch (ch)
         {
@@ -144,6 +146,16 @@ int parse_args(int argc, char *argv[])
                 class = true;
                 break;
             }
+            case 'h':
+            {
+                print_usage();
+                exit(0);
+            }
+            case '?':
+            {
+                print_usage();
+                return -1;
+            }
         }
     }
 
@@ -174,4 +186,3 @@ int main(int argc, char *argv[])
 
     return 0;
 }
-

@@ -13,6 +13,7 @@ static struct option long_options[] =
 {
     {"fff", required_argument, NULL, 'f'},
     {"test", required_argument, NULL, 't'},
+    {"help", no_argument, NULL, 'h'},
     {NULL, 0, NULL, 0}
 };
 
@@ -22,6 +23,7 @@ void print_usage(void)
     printf("USAGE:\n\n");
     printf("program_name [OPTIONS]\n");
     printf("\nOPTIONS:\n\n");
+    printf("-h --help           Show this help text and exit\n");
     printf("-f --fff [int]      An int value (default: %ld)\n", fff);
     printf("-q [string]         A string value (default: %s)\n", q ? q : "null");
     printf("-t --test [string]  A string value (default: %s)\n", test ? test : "null");
@@ -33,7 +35,7 @@ int parse_args(int argc, char *argv[])
     char *endptr = NULL;
     int ch;
 
-    while ((ch = getopt_long(argc, argv, "f:q:t:", long_options, NULL)) != -1)
+    while ((ch = getopt_long(argc, argv, "f:q:t:h", long_options, NULL)) != -1)
     {
         switch (ch)
         {
@@ -57,6 +59,16 @@ int parse_args(int argc, char *argv[])
                 test = optarg;
                 break;
             }
+            case 'h':
+            {
+                print_usage();
+                exit(0);
+            }
+            case '?':
+            {
+                print_usage();
+                return -1;
+            }
         }
     }
 
@@ -77,4 +89,3 @@ int main(int argc, char *argv[])
 
     return 0;
 }
-

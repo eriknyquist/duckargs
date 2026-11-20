@@ -111,6 +111,7 @@ generate a working program with all the boilerplate taken care of:
     {
         {"intval", required_argument, NULL, 'i'},
         {"floatval", required_argument, NULL, 'f'},
+        {"help", no_argument, NULL, 'h'},
         {NULL, 0, NULL, 0}
     };
 
@@ -120,9 +121,10 @@ generate a working program with all the boilerplate taken care of:
         printf("USAGE:\n\n");
         printf("program_name [OPTIONS] somestring\n");
         printf("\nOPTIONS:\n\n");
-        printf("-i --intval [int]      An int value (default: %ld)\n", int);
-        printf("-f --floatval [float]  A float value (default: %.2f)\n", float);
-        printf("-q                     A flag\n");
+        printf("-h --help              Show this help text and exit\n");
+        printf("-i --intval [int]      An int value (default: %ld)\n", intval);
+        printf("-f --floatval [float]  A float value (default: %.2f)\n", floatval);
+        printf("-q                     q flag\n");
         printf("\n");
     }
 
@@ -131,7 +133,7 @@ generate a working program with all the boilerplate taken care of:
         char *endptr = NULL;
         int ch;
 
-        while ((ch = getopt_long(argc, argv, "i:f:q", long_options, NULL)) != -1)
+        while ((ch = getopt_long(argc, argv, "i:f:qh", long_options, NULL)) != -1)
         {
             switch (ch)
             {
@@ -160,12 +162,23 @@ generate a working program with all the boilerplate taken care of:
                     q = true;
                     break;
                 }
+                case 'h':
+                {
+                    print_usage();
+                    exit(0);
+                }
+                case '?':
+                {
+                    print_usage();
+                    return -1;
+                }
             }
         }
 
         if (argc < (optind + 1))
         {
             printf("Missing positional arguments\n");
+            print_usage();
             return -1;
         }
 
@@ -176,12 +189,6 @@ generate a working program with all the boilerplate taken care of:
 
     int main(int argc, char *argv[])
     {
-        if (argc < 2)
-        {
-            print_usage();
-            return -1;
-        }
-
         int ret = parse_args(argc, argv);
         if (0 != ret)
         {
@@ -220,12 +227,13 @@ And generated C code will use the comma-separated values to restrict values in a
 
 .. code:: c
 
-    static char *mode_choices[] = {"active", "idle", "stop"};
+    static char *mode_choices[] = {"active", "idle", "sim"};
     static char *mode = "active";
 
     static struct option long_options[] =
     {
         {"mode", required_argument, NULL, 'm'},
+        {"help", no_argument, NULL, 'h'},
         {NULL, 0, NULL, 0}
     };
 
@@ -235,7 +243,8 @@ And generated C code will use the comma-separated values to restrict values in a
         printf("USAGE:\n\n");
         printf("program_name [OPTIONS]\n");
         printf("\nOPTIONS:\n\n");
-        printf("-m --mode [active|idle|stop]  A string value (default: %s)\n", mode ? mode : "null");
+        printf("-h --help                    Show this help text and exit\n");
+        printf("-m --mode [active|idle|sim]  A string value (default: %s)\n", mode ? mode : "null");
         printf("\n");
     }
 
@@ -243,7 +252,7 @@ And generated C code will use the comma-separated values to restrict values in a
     {
         int ch;
 
-        while ((ch = getopt_long(argc, argv, "m:", long_options, NULL)) != -1)
+        while ((ch = getopt_long(argc, argv, "m:h", long_options, NULL)) != -1)
         {
             switch (ch)
             {
@@ -258,11 +267,21 @@ And generated C code will use the comma-separated values to restrict values in a
                         }
                         if (i == 2)
                         {
-                            printf("Option '-m' must be one of ['active', 'idle', 'stop']\n");
+                            printf("Option '-m' must be one of ['active', 'idle', 'sim']\n");
                             return -1;
                         }
                     }
                     break;
+                }
+                case 'h':
+                {
+                    print_usage();
+                    exit(0);
+                }
+                case '?':
+                {
+                    print_usage();
+                    return -1;
                 }
             }
         }
@@ -285,7 +304,7 @@ Either of which will generate python code like this:
 
 .. code:: python
 
-    parser.add_argument('-f', '--filename', default='file', type=argparse.FileType(), help='a filename')
+    parser.add_argument('-f', '--filename', default=None, type=argparse.FileType(), help='a filename')
 
 And will generate C code like this:
 
@@ -296,6 +315,7 @@ And will generate C code like this:
     static struct option long_options[] =
     {
         {"filename", required_argument, NULL, 'f'},
+        {"help", no_argument, NULL, 'h'},
         {NULL, 0, NULL, 0}
     };
 
@@ -305,6 +325,7 @@ And will generate C code like this:
         printf("USAGE:\n\n");
         printf("program_name [OPTIONS]\n");
         printf("\nOPTIONS:\n\n");
+        printf("-h --help           Show this help text and exit\n");
         printf("-f --filename FILE  A filename (default: %s)\n", filename ? filename : "null");
         printf("\n");
     }
@@ -313,7 +334,7 @@ And will generate C code like this:
     {
         int ch;
 
-        while ((ch = getopt_long(argc, argv, "f:", long_options, NULL)) != -1)
+        while ((ch = getopt_long(argc, argv, "f:h", long_options, NULL)) != -1)
         {
             switch (ch)
             {
@@ -321,6 +342,16 @@ And will generate C code like this:
                 {
                     filename = optarg;
                     break;
+                }
+                case 'h':
+                {
+                    print_usage();
+                    exit(0);
+                }
+                case '?':
+                {
+                    print_usage();
+                    return -1;
                 }
             }
         }

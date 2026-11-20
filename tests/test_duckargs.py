@@ -199,6 +199,76 @@ class TestDuckargs(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("must be one of ['100%', 'b\"c']", result.stdout)
 
+    # Help option scenarios: (duckargs args, [(program args, expected stdout substring), ...]).
+    # Every program invocation is expected to exit with status 0.
+    HELP_SCENARIOS_COMMON = [
+        # No conflict: both -h and --help show help
+        (['-v', '--verbose'], [(['-h'], 'USAGE'), (['--help'], 'USAGE'), (['--verbose'], 'true')]),
+        # User claims -h: -h is the user's option, --help still shows help
+        (['-h', '--host', 'x', '-v', '--verbose'], [(['-h', 'myhost'], 'myhost'), (['--help'], 'USAGE')]),
+        # User claims --help: --help is the user's option, -h still shows help
+        (['-x', '--help'], [(['--help'], 'true'), (['-h'], 'USAGE')]),
+        # User claims both: no help option is added
+        (['-h', '--host', 'x', '-q', '--help'], [(['-h', 'z'], 'z'), (['--help'], 'true')]),
+    ]
+
+    HELP_SCENARIOS_C = HELP_SCENARIOS_COMMON + [
+        # Only positional arguments: -h / --help anywhere, negative numbers still accepted
+        (['pos', '5'], [(['-h'], 'USAGE'), (['--help'], 'USAGE'), (['a', '7', '-h'], 'USAGE'), (['a', '-5'], '-5')]),
+        # Two positional arguments, and only '-h' (no long options, so no '--help')
+        (['a', 'b', '-v'], [(['-h'], 'USAGE'), (['x', 'y', '-v'], 'true')]),
+    ]
+
+    def _check_help_scenario_output(self, cmd, expected):
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        # Python prints 'True' / 'usage:', C prints 'true' / 'USAGE:'
+        self.assertIn(expected.lower(), result.stdout.lower())
+
+    def test_help_option_python(self):
+        for duckargs_args, checks in self.HELP_SCENARIOS_COMMON:
+            code = generate_python_code(['duckargs'] + duckargs_args)
+            for prog_args, expected in checks:
+                with self.subTest(duckargs_args=duckargs_args, prog_args=prog_args):
+                    self._check_help_scenario_output([sys.executable, '-c', code] + prog_args, expected)
+
+    def _compile_c(self, code, tmpdir, name='prog'):
+        """
+        Compile generated C code with gcc, and return the path to the executable
+        """
+        src_path = os.path.join(tmpdir, f'{name}.c')
+        exe_path = os.path.join(tmpdir, name)
+        with open(src_path, 'w') as fh:
+            fh.write(code)
+
+        result = subprocess.run(['gcc', '-Wall', '-Werror', '-o', exe_path, src_path],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return exe_path
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_help_option_c(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for i, (duckargs_args, checks) in enumerate(self.HELP_SCENARIOS_C):
+                exe_path = self._compile_c(generate_c_code(['duckargs'] + duckargs_args), tmpdir, f'prog{i}')
+
+                for prog_args, expected in checks:
+                    with self.subTest(duckargs_args=duckargs_args, prog_args=prog_args):
+                        self._check_help_scenario_output([exe_path] + prog_args, expected)
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_c_invalid_option(self):
+        # Unknown options, and options missing their argument, must print usage and fail
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exe_path = self._compile_c(generate_c_code(['duckargs', 'pos', '-n', '--num', '3', '-v']), tmpdir)
+
+            for prog_args in (['a', '-z'], ['a', '-n'], ['a', '--bogus'], ['a', '--num']):
+                with self.subTest(prog_args=prog_args):
+                    result = subprocess.run([exe_path] + prog_args, capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('USAGE', result.stdout)
+                    self.assertNotIn('pos: a', result.stdout)
+
     def _run_cli(self, entry_point, args):
         """
         Run a duckargs CLI entry point in a separate process, and return the result

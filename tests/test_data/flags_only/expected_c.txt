@@ -80,6 +80,11 @@ int parse_args(int argc, char *argv[])
                 h = true;
                 break;
             }
+            case '?':
+            {
+                print_usage();
+                return -1;
+            }
         }
     }
 
@@ -105,4 +110,3 @@ int main(int argc, char *argv[])
 
     return 0;
 }
-
