@@ -400,3 +400,107 @@ class TestDuckargs(unittest.TestCase):
         self.assertRaises(ValueError, generate_python_code, ['duckargs', '-rr'])
         self.assertRaises(ValueError, generate_python_code, ['duckargs', '-a', '--apple', '3', '-ya'])
         self.assertRaises(ValueError, generate_python_code, ['duckargs', 'a', 'b', 'c', '-apple'])
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_c_names_used_by_generated_code(self):
+        # Option names that clash with names used by the generated code itself, or declared by
+        # the headers it includes, must be renamed so the generated code compiles and works
+        names = ['main', 'ret', 'argc', 'argv', 'ch', 'endptr', 'optarg', 'optind', 'printf',
+                 'exit', 'strlen', 'index', 'stdout', 'EOF', 'true', 'choice_idx']
+        args = ['duckargs', '-n', '--num', '7']
+        for i, name in enumerate(names):
+            args += [f'-{chr(ord("A") + i)}', f'--{name}', str(i)]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exe_path = self._compile_c(generate_c_code(args), tmpdir)
+            result = subprocess.run([exe_path, '-n', '8'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            expected = ['num: 8'] + [f'{name}: {i}' for i, name in enumerate(names)]
+            self.assertEqual(result.stdout.splitlines(), expected)
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_c_choices_option_named_i(self):
+        # The choices check loop must not hide an option named 'i'
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exe_path = self._compile_c(generate_c_code(['duckargs', '-i', 'a,b']), tmpdir)
+            for prog_args, returncode, expected in ((['-i', 'b'], 0, 'i: b'),
+                                                    (['-i', 'c'], 255, "must be one of ['a', 'b']")):
+                with self.subTest(prog_args=prog_args):
+                    result = subprocess.run([exe_path] + prog_args, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, returncode, result.stdout + result.stderr)
+                    self.assertIn(expected, result.stdout)
+
+    def test_negative_and_exponent_float_values(self):
+        # Negative floats are option values, and numeric positional values are not modified
+        opts = process_args(lambda x: False, ['duckargs', '1e-5', '-1.5', '-f', '--fval', '-2.5', '-g', '-1e-3'])
+        self.assertEqual([(o.var_name, o.value, o.type) for o in opts],
+                         [('positional_arg0', '1e-5', ArgType.FLOAT), ('positional_arg1', '-1.5', ArgType.FLOAT),
+                          ('fval', '-2.5', ArgType.FLOAT), ('g', '-1e-3', ArgType.FLOAT)])
+
+        # Non-numeric positional values still have dashes replaced, for use as a name
+        opts = process_args(lambda x: False, ['duckargs', 'some-name'])
+        self.assertEqual(opts[0].var_name, 'some_name')
+
+    def test_negative_float_python_generated_code_runs(self):
+        code = generate_python_code(['duckargs', '-f', '--fval', '-2.5'])
+        result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), '-2.5')
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_negative_float_c_generated_code_runs(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exe_path = self._compile_c(generate_c_code(['duckargs', '-f', '--fval', '-2.5']), tmpdir)
+            result = subprocess.run([exe_path], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), 'fval: -2.5000')
+
+    def test_positional_choices_python(self):
+        # Choices must be enforced for positional arguments, as they are in C
+        code = generate_python_code(['duckargs', 'red,green'])
+        self.assertIn("choices=['red', 'green']", code)
+
+        result = subprocess.run([sys.executable, '-c', code, 'green'], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), 'green')
+
+        result = subprocess.run([sys.executable, '-c', code, 'blue'], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('invalid choice', result.stderr)
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_c_invalid_numbers(self):
+        # Numeric options and positionals must reject empty values and trailing characters
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for duckargs_args in (['duckargs', '-n', '5', '-f', '1.5'], ['duckargs', '5', '1.5']):
+                exe_path = self._compile_c(generate_c_code(duckargs_args), tmpdir)
+                if len(duckargs_args) == 5:
+                    bad_args = [['-n', ''], ['-n', '5x'], ['-f', ''], ['-f', '1.5abc']]
+                    good_args, expected = ['-n', '-3', '-f', '-2.5'], ['n: -3', 'f: -2.5000']
+                else:
+                    bad_args = [['', '1.5'], ['5x', '1.5'], ['5', ''], ['5', '1.5abc']]
+                    good_args, expected = ['-3', '-2.5'], ['positional_arg0: -3', 'positional_arg1: -2.5000']
+
+                for prog_args in bad_args:
+                    with self.subTest(duckargs_args=duckargs_args, prog_args=prog_args):
+                        result = subprocess.run([exe_path] + prog_args, capture_output=True, text=True)
+                        self.assertNotEqual(result.returncode, 0, result.stdout)
+                        self.assertIn('requires a', result.stdout)
+
+                result = subprocess.run([exe_path] + good_args, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.splitlines(), expected)
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_c_negative_positional_after_double_dash(self):
+        # With options, getopt needs '--' before a negative positional value (documented in README)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exe_path = self._compile_c(generate_c_code(['duckargs', '5', '-v']), tmpdir)
+            result = subprocess.run([exe_path, '-v', '--', '-5'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.stdout.splitlines(), ['positional_arg0: -5', 'v: true'])
+
+    def test_duplicate_longopt(self):
+        opts = process_args(lambda x: False, ['duckargs', '-a', '--foo', '-b', '--bar'])
+        self.assertEqual([o.longopt for o in opts], ['--foo', '--bar'])
+        self.assertRaises(ValueError, process_args, lambda x: False, ['duckargs', '-a', '--foo', '-b', '--foo'])

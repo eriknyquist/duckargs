@@ -42,7 +42,7 @@ int parse_args(int argc, char *argv[])
             case 'f':
             {
                 ff = strtol(optarg, &endptr, 0);
-                if (endptr && (*endptr != '\0'))
+                if ((endptr == optarg) || (*endptr != '\0'))
                 {
                     printf("Option '-f' requires an integer argument\n");
                     return -1;
@@ -52,7 +52,7 @@ int parse_args(int argc, char *argv[])
             case 'b':
             {
                 blah = strtol(optarg, &endptr, 0);
-                if (endptr && (*endptr != '\0'))
+                if ((endptr == optarg) || (*endptr != '\0'))
                 {
                     printf("Option '-b' requires an integer argument\n");
                     return -1;
@@ -80,7 +80,7 @@ int parse_args(int argc, char *argv[])
     }
 
     positional_arg0 = strtol(argv[optind], &endptr, 0);
-    if (endptr && (*endptr != '\0'))
+    if ((endptr == argv[optind]) || (*endptr != '\0'))
     {
         printf("Positional argument #1 (positional_arg0) requires an integer argument\n");
         return -1;
@@ -88,7 +88,7 @@ int parse_args(int argc, char *argv[])
     optind++;
 
     positional_arg1 = strtol(argv[optind], &endptr, 0);
-    if (endptr && (*endptr != '\0'))
+    if ((endptr == argv[optind]) || (*endptr != '\0'))
     {
         printf("Positional argument #2 (positional_arg1) requires an integer argument\n");
         return -1;

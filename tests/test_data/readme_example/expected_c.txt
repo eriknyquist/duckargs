@@ -54,7 +54,7 @@ int parse_args(int argc, char *argv[])
             case 'i':
             {
                 int_val = strtol(optarg, &endptr, 0);
-                if (endptr && (*endptr != '\0'))
+                if ((endptr == optarg) || (*endptr != '\0'))
                 {
                     printf("Option '-i' requires an integer argument\n");
                     return -1;
@@ -64,7 +64,7 @@ int parse_args(int argc, char *argv[])
             case 'e':
             {
                 e = strtof(optarg, &endptr);
-                if (endptr == optarg)
+                if ((endptr == optarg) || (*endptr != '\0'))
                 {
                     printf("Option '-e' requires a floating-point argument\n");
                     return -1;

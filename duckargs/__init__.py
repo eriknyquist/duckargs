@@ -172,7 +172,8 @@ class CmdlineOpt(object):
         """
         cleaned_arg = self.nonalpha_rgx.sub('-', arg)
 
-        is_int = _is_int(arg)
+        # Negative numbers are values, not options
+        is_number = _is_int(arg) or _is_float(arg)
 
         if arg.startswith('--'):
             if self.opt is None:
@@ -183,7 +184,7 @@ class CmdlineOpt(object):
             else:
                 return self.FAILURE
 
-        elif arg.startswith('-') and not is_int:
+        elif arg.startswith('-') and not is_number:
             if len(arg) > 2:
                 raise ValueError(f"short option ({arg}) must have exactly one character after the dash (-)")
 
@@ -193,7 +194,7 @@ class CmdlineOpt(object):
                 return self.FAILURE
         else:
             if self.value is None:
-                if (self.opt) or (self.longopt) or is_int:
+                if (self.opt) or (self.longopt) or is_number:
                     self.value = arg
                 else:
                     self.value = arg.replace('-', '_')
@@ -303,7 +304,7 @@ def process_args(reserved_str_check, argv=None):
             if o.longopt in seen_longopt_names:
                 raise ValueError(f"Long option '{o.longopt}' was defined more than once")
             else:
-                seen_longopt_names[o.opt] = None
+                seen_longopt_names[o.longopt] = None
 
     return ret
 
@@ -323,8 +324,47 @@ def _is_python_reserved_str(var_name):
 
     return var_name in ['int', 'float', 'bool', 'dict', 'list', 'tuple']
 
+# Names that a variable in generated C code must not use, because the generated code
+# itself uses them, or because the headers it includes declare them. Includes POSIX and
+# glibc / MinGW extensions that those headers declare by default (e.g. 'index', 'optreset')
+_C_GENERATED_CODE_NAMES = [
+    # Used by the generated code
+    'main', 'argc', 'argv', 'ret', 'ch', 'choice_idx', 'endptr', 'parse_args', 'print_usage', 'long_options',
+    # getopt.h
+    'getopt', 'getopt_long', 'getopt_long_only', 'optarg', 'optind', 'opterr', 'optopt', 'optreset',
+    'no_argument', 'required_argument', 'optional_argument',
+    # stdbool.h, and C23 keywords
+    'true', 'false', 'inline', 'nullptr', 'constexpr', 'typeof', 'typeof_unqual', 'alignas', 'alignof',
+    'static_assert', 'thread_local',
+    # stdio.h
+    'printf', 'fprintf', 'sprintf', 'snprintf', 'vprintf', 'vfprintf', 'vsprintf', 'vsnprintf',
+    'scanf', 'fscanf', 'sscanf', 'vscanf', 'vfscanf', 'vsscanf', 'puts', 'fputs', 'putchar', 'putc',
+    'fputc', 'getchar', 'getc', 'fgetc', 'gets', 'fgets', 'ungetc', 'fopen', 'freopen', 'fclose',
+    'fflush', 'fread', 'fwrite', 'fseek', 'ftell', 'rewind', 'fgetpos', 'fsetpos', 'feof', 'ferror',
+    'clearerr', 'perror', 'remove', 'rename', 'tmpfile', 'tmpnam', 'setbuf', 'setvbuf', 'stdin',
+    'stdout', 'stderr', 'fdopen', 'fileno', 'popen', 'pclose', 'getline', 'getdelim', 'dprintf',
+    'fmemopen', 'open_memstream', 'tempnam', 'ctermid', 'flockfile', 'funlockfile', 'ftrylockfile',
+    'getw', 'putw', 'renameat', 'asprintf', 'vasprintf', 'fseeko', 'ftello', 'FILE', 'EOF',
+    # stdlib.h
+    'exit', 'abort', 'atexit', 'at_quick_exit', 'quick_exit', 'malloc', 'calloc', 'realloc', 'free',
+    'aligned_alloc', 'atoi', 'atol', 'atoll', 'atof', 'strtol', 'strtoll', 'strtoul', 'strtoull',
+    'strtof', 'strtod', 'strtold', 'abs', 'labs', 'llabs', 'div', 'ldiv', 'lldiv', 'rand', 'srand',
+    'random', 'srandom', 'qsort', 'bsearch', 'getenv', 'setenv', 'unsetenv', 'putenv', 'system',
+    'mblen', 'mbtowc', 'wctomb', 'mbstowcs', 'wcstombs', 'mkstemp', 'mkdtemp', 'mktemp', 'realpath',
+    'posix_memalign', 'drand48', 'erand48', 'lrand48', 'nrand48', 'mrand48', 'jrand48', 'srand48',
+    'seed48', 'lcong48', 'initstate', 'setstate', 'rand_r', 'grantpt', 'unlockpt', 'ptsname',
+    'posix_openpt', 'a64l', 'l64a', 'ecvt', 'fcvt', 'gcvt', 'getsubopt', 'reallocarray', 'alloca',
+    # string.h, and strings.h (included by glibc's string.h)
+    'strcmp', 'strncmp', 'strcpy', 'strncpy', 'strcat', 'strncat', 'strlen', 'strnlen', 'strchr',
+    'strrchr', 'strstr', 'strspn', 'strcspn', 'strpbrk', 'strtok', 'strtok_r', 'strerror',
+    'strerror_r', 'strcoll', 'strxfrm', 'strdup', 'strndup', 'memcpy', 'memmove', 'memset', 'memcmp',
+    'memchr', 'memccpy', 'stpcpy', 'stpncpy', 'strsignal', 'strsep', 'strlcpy', 'strlcat',
+    'strcasecmp', 'strncasecmp', 'index', 'rindex', 'bcmp', 'bcopy', 'bzero', 'ffs', 'explicit_bzero',
+    'stricmp', 'strnicmp', 'strlwr', 'strupr', 'strrev', 'strset', 'strnset',
+]
+
 def _is_c_reserved_str(var_name):
-    return var_name in [
+    return var_name in _C_GENERATED_CODE_NAMES or var_name in [
         'bool', '_Bool', 'char', 'unsigned', 'short', 'int', 'long', 'size_t', 'ssize_t',
         'time_t', 'float', 'double', 'long', 'wchar_t', 'void', 'int8_t', 'uint8_t',
         'int16_t', 'uint16_t', 'int32_t', 'uint32_t', 'int64_t', 'uint64_t', 'int128_t',
@@ -368,6 +408,9 @@ def _generate_python_code_line(opt):
         # argparse uses the positional name as the attribute name, so it must
         # match var_name (which may have been changed to avoid a reserved word)
         funcargs = f"'{opt.var_name}'"
+
+        if opt.choices is not None:
+            funcargs += f", choices={opt.choices}"
 
         if opt.type is not ArgType.STRING:
             funcargs += f", type={opt.type}"
@@ -464,14 +507,14 @@ def _generate_c_opt_lines(arg, desc=None, optarg='optarg'):
 
     elif ArgType.FLOAT == arg.type:
         ret.append(f"{arg.var_name} = strtof({optarg}, &endptr);")
-        ret.append(f"if (endptr == {optarg})")
+        ret.append(f"if ((endptr == {optarg}) || (*endptr != '\\0'))")
         ret.append(f"{{")
         ret.append(f"    printf(\"{desc} requires a floating-point argument\\n\");")
         ret.append(f"    return -1;")
         ret.append(f"}}")
     elif ArgType.INT == arg.type:
         ret.append(f"{arg.var_name} = strtol({optarg}, &endptr, 0);")
-        ret.append(f"if (endptr && (*endptr != '\\0'))")
+        ret.append(f"if ((endptr == {optarg}) || (*endptr != '\\0'))")
         ret.append(f"{{")
         ret.append(f"    printf(\"{desc} requires an integer argument\\n\");")
         ret.append(f"    return -1;")
@@ -482,13 +525,13 @@ def _generate_c_opt_lines(arg, desc=None, optarg='optarg'):
         ret.append(f"{arg.var_name} = {optarg};")
 
         if arg.choices is not None:
-            ret.append(f"for (int i = 0; i < {len(arg.choices)}; i++)")
+            ret.append(f"for (int choice_idx = 0; choice_idx < {len(arg.choices)}; choice_idx++)")
             ret.append(f"{{")
-            ret.append(f"    if (0 == strcmp({arg.var_name}_choices[i], {arg.var_name}))")
+            ret.append(f"    if (0 == strcmp({arg.var_name}_choices[choice_idx], {arg.var_name}))")
             ret.append(f"    {{")
             ret.append(f"        break;")
             ret.append(f"    }}")
-            ret.append(f"    if (i == {len(arg.choices) - 1})")
+            ret.append(f"    if (choice_idx == {len(arg.choices) - 1})")
             ret.append(f"    {{")
             errmsg = _c_string(f"{desc} must be one of {arg.choices}\n", is_format=True)
             ret.append(f"        printf({errmsg});")

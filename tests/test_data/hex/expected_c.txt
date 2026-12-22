@@ -42,7 +42,7 @@ int parse_args(int argc, char *argv[])
             case 'f':
             {
                 fff = strtol(optarg, &endptr, 0);
-                if (endptr && (*endptr != '\0'))
+                if ((endptr == optarg) || (*endptr != '\0'))
                 {
                     printf("Option '-f' requires an integer argument\n");
                     return -1;

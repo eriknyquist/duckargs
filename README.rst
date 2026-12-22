@@ -140,7 +140,7 @@ generate a working program with all the boilerplate taken care of:
                 case 'i':
                 {
                     intval = strtol(optarg, &endptr, 0);
-                    if (endptr && (*endptr != '\0'))
+                    if ((endptr == optarg) || (*endptr != '\0'))
                     {
                         printf("Option '-i' requires an integer argument\n");
                         return -1;
@@ -150,7 +150,7 @@ generate a working program with all the boilerplate taken care of:
                 case 'f':
                 {
                     floatval = strtof(optarg, &endptr);
-                    if (endptr == optarg)
+                    if ((endptr == optarg) || (*endptr != '\0'))
                     {
                         printf("Option '-f' requires a floating-point argument\n");
                         return -1;
@@ -259,13 +259,13 @@ And generated C code will use the comma-separated values to restrict values in a
                 case 'm':
                 {
                     mode = optarg;
-                    for (int i = 0; i < 3; i++)
+                    for (int choice_idx = 0; choice_idx < 3; choice_idx++)
                     {
-                        if (0 == strcmp(mode_choices[i], mode))
+                        if (0 == strcmp(mode_choices[choice_idx], mode))
                         {
                             break;
                         }
-                        if (i == 2)
+                        if (choice_idx == 2)
                         {
                             printf("Option '-m' must be one of ['active', 'idle', 'sim']\n");
                             return -1;
@@ -405,3 +405,9 @@ followed by a positional argument (as in: ``python -m duckargs -q --quiet positi
 an option ``-q --quiet`` with a required argument.
 
 To avoid this, it is recommended to declare your positional arguments first (as in: ``python -m duckargs positional_arg -q --quiet``)
+
+In generated C programs that have options, ``getopt`` treats any argument starting with a dash
+as an option, so a negative number cannot be passed as a positional argument directly (as in:
+``program_name -5``). Pass ``--`` before the positional arguments to allow this (as in:
+``program_name -v -- -5``). Generated C programs that only have positional arguments do not
+use ``getopt``, and accept negative numbers directly.

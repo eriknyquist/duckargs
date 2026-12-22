@@ -55,13 +55,13 @@ int parse_args(int argc, char *argv[])
             case 'q':
             {
                 qefqaf = optarg;
-                for (int i = 0; i < 3; i++)
+                for (int choice_idx = 0; choice_idx < 3; choice_idx++)
                 {
-                    if (0 == strcmp(qefqaf_choices[i], qefqaf))
+                    if (0 == strcmp(qefqaf_choices[choice_idx], qefqaf))
                     {
                         break;
                     }
-                    if (i == 2)
+                    if (choice_idx == 2)
                     {
                         printf("Option '-q' must be one of ['op', 'ep', 'orp']\n");
                         return -1;
