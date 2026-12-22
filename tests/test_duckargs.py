@@ -423,11 +423,13 @@ class TestDuckargs(unittest.TestCase):
         # The choices check loop must not hide an option named 'i'
         with tempfile.TemporaryDirectory() as tmpdir:
             exe_path = self._compile_c(generate_c_code(['duckargs', '-i', 'a,b']), tmpdir)
-            for prog_args, returncode, expected in ((['-i', 'b'], 0, 'i: b'),
-                                                    (['-i', 'c'], 255, "must be one of ['a', 'b']")):
+            for prog_args, succeeds, expected in ((['-i', 'b'], True, 'i: b'),
+                                                  (['-i', 'c'], False, "must be one of ['a', 'b']")):
                 with self.subTest(prog_args=prog_args):
                     result = subprocess.run([exe_path] + prog_args, capture_output=True, text=True)
-                    self.assertEqual(result.returncode, returncode, result.stdout + result.stderr)
+                    # Only check for zero / non-zero, since 'return -1' from main() gives a
+                    # different exit status on each platform (255 on Linux, 4294967295 on Windows)
+                    self.assertEqual(result.returncode == 0, succeeds, result.stdout + result.stderr)
                     self.assertIn(expected, result.stdout)
 
     def test_negative_and_exponent_float_values(self):
