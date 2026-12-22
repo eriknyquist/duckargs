@@ -219,7 +219,8 @@ class TestDuckargs(unittest.TestCase):
         # Only positional arguments: -h / --help anywhere, negative numbers still accepted
         (['pos', '5'], [(['-h'], 'USAGE'), (['--help'], 'USAGE'), (['a', '7', '-h'], 'USAGE'), (['a', '-5'], '-5')]),
         # Two positional arguments, and only '-h' (no long options, so no '--help')
-        (['a', 'b', '-v'], [(['-h'], 'USAGE'), (['x', 'y', '-v'], 'true')]),
+        # (options go before positional args: plain getopt() only permutes argv on glibc)
+        (['a', 'b', '-v'], [(['-h'], 'USAGE'), (['-v', 'x', 'y'], 'true')]),
     ]
 
     def _check_help_scenario_output(self, cmd, expected):

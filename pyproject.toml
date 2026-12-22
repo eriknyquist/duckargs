@@ -43,3 +43,8 @@ packages = ["duckargs"]
 
 [tool.setuptools.dynamic]
 version = {attr = "duckargs.__version__"}
+
+[tool.pytest.ini_options]
+# Make the in-repo package importable without installing it
+pythonpath = ["."]
+testpaths = ["tests"]
