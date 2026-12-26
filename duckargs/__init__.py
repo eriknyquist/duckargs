@@ -142,6 +142,10 @@ class CmdlineOpt(object):
 
         self.desc = self.var_name
 
+        # A long option like --3d is valid, but a Python or C identifier cannot start with a digit.
+        if self.var_name[:1].isdigit():
+            self.var_name = "opt_" + self.var_name
+
         if self.value is None:
             return
 
