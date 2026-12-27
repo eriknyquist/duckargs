@@ -591,6 +591,31 @@ class TestDuckargs(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('invalid choice', result.stderr)
 
+    def test_choices_whitespace_python_usage(self):
+        # Whitespace in choices must not make argparse fail when it wraps long usage text
+        os.environ["COLUMNS"] = "80"
+        long_choice = 'x' * 70
+        for choice, shown in (('a\nb', r'a\nb'), ('a\tb', r'a\tb'), ('a  b', r'a\x20 b'), ('a\u2028b', r'a\u2028b'),
+                              ('\n', r'\n'), ('  ', r'\x20 '), ('a [] b', r'a\x20[]\x20b'),
+                              ('a b', 'a b'), ('a (b) c', 'a (b) c')):
+            for args, prog_args in ((['-m', '--mode', f'{long_choice},{choice}'], ['-m', choice]),
+                                    ([f'{long_choice},{choice}'], [choice])):
+                with self.subTest(choice=choice, args=args):
+                    code = generate_python_code(['duckargs'] + args)
+
+                    result = subprocess.run([sys.executable, '-c', code, '--help'], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f"{{{long_choice},{shown}}}", result.stdout)
+
+                    # Only the usage text is changed, not the choices
+                    result = subprocess.run([sys.executable, '-X', 'utf8', '-c', code] + prog_args,
+                                            capture_output=True, encoding='utf-8')
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout, choice + '\n')
+
+        # The usage text is only set explicitly if required
+        self.assertNotIn('metavar', generate_python_code(['duckargs', '-m', 'a b,c']))
+
     @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
     def test_c_invalid_numbers(self):
         # Numeric options and positionals must reject empty values and trailing characters

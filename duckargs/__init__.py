@@ -424,6 +424,35 @@ def _is_c_reserved_str(var_name):
         'const'
     ]
 
+# Any whitespace that is not a single space between other characters
+_PYTHON_USAGE_WHITESPACE_RGX = re.compile(r"[^\S ]| (?= )")
+
+# Brackets with nothing in them, except for spaces and other brackets
+_EMPTY_BRACKETS_RGX = re.compile(r"[\[(][\s\[\]()]*[\])]")
+
+def _python_choices_args(choices):
+    """
+    Return the arguments for 'parser.add_argument(...)' that define the allowed choices
+
+    :param list choices: list of allowed string values
+    """
+    ret = f", choices={choices}"
+
+    # argparse shows the choices in the usage text. In some python versions (e.g. 3.11), it raises an
+    # AssertionError if the text is long enough to be wrapped, and has whitespace other than single
+    # spaces. If there is any, set the text to show explicitly, with that whitespace escaped.
+    # argparse also removes empty brackets, which can leave two spaces together (e.g. 'a [] b'),
+    # so escape all whitespace if there are any
+    text = "{" + ','.join(choices) + "}"
+    rgx = re.compile(r"\s") if _EMPTY_BRACKETS_RGX.search(text) else _PYTHON_USAGE_WHITESPACE_RGX
+    escaped = rgx.sub(
+        lambda m: "\\x20" if m[0] == " " else m[0].encode('unicode_escape').decode('ascii'), text)
+
+    if escaped != text:
+        ret += f", metavar={escaped!r}"
+
+    return ret
+
 def _generate_python_code_line(opt):
     """
     Generate the 'parser.add_argument(...)' line for an option
@@ -438,7 +467,7 @@ def _generate_python_code_line(opt):
         funcargs = opt.opttext()
         if opt.type == ArgType.STRING:
             if opt.choices is not None:
-                funcargs += f", choices={opt.choices}"
+                funcargs += _python_choices_args(opt.choices)
                 value = repr(opt.choices[0])
             else:
                 value = repr(opt.value)
@@ -460,7 +489,7 @@ def _generate_python_code_line(opt):
         funcargs = f"'{opt.var_name}'"
 
         if opt.choices is not None:
-            funcargs += f", choices={opt.choices}"
+            funcargs += _python_choices_args(opt.choices)
 
         if opt.type is not ArgType.STRING:
             funcargs += f", type={opt.type}"
