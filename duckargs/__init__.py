@@ -410,6 +410,24 @@ _C_GENERATED_CODE_NAMES = [
     'strcasecmp', 'strncasecmp', 'index', 'rindex', 'bcmp', 'bcopy', 'bzero', 'ffs', 'explicit_bzero',
     'stricmp', 'strnicmp', 'strlwr', 'strupr', 'strrev', 'strset', 'strnset',
     'ffsl', 'ffsll', 'locale_t', 'strcasecmp_l', 'strncasecmp_l', 'strcoll_l', 'strerror_l', 'strxfrm_l',
+    # Added in C23, and declared by default in recent versions of gcc and glibc
+    'call_once', 'once_flag', 'ONCE_FLAG_INIT', 'free_sized', 'free_aligned_sized', 'memalignment',
+    'memset_explicit', 'strfromd', 'strfromf', 'strfroml',
+    # glibc extensions, declared if _GNU_SOURCE is defined (some are declared by default in recent versions)
+    'cookie_close_function_t', 'cookie_io_functions_t', 'cookie_read_function_t',
+    'cookie_seek_function_t', 'cookie_write_function_t', 'fopencookie', 'memmem', 'mempcpy',
+    'strcasestr', 'strchrnul', 'basename', 'canonicalize_file_name', 'comparison_fn_t', 'cuserid',
+    'L_cuserid', 'fcloseall', 'fgets_unlocked', 'fputs_unlocked', 'getpt', 'memfrob', 'memrchr',
+    'rawmemchr', 'mkostemp', 'mkostemps', 'obstack_printf', 'obstack_vprintf', 'ptsname_r',
+    'qsort_r', 'renameat2', 'RENAME_EXCHANGE', 'RENAME_NOREPLACE', 'RENAME_WHITEOUT', 'SEEK_DATA',
+    'SEEK_HOLE', 'secure_getenv', 'sigabbrev_np', 'sigdescr_np', 'strerrordesc_np',
+    'strerrorname_np', 'strfry', 'strverscmp', 'useconds_t', 'blkcnt64_t', 'fgetpos64', 'fopen64',
+    'fpos64_t', 'freopen64', 'fsblkcnt64_t', 'fseeko64', 'fsetpos64', 'fsfilcnt64_t', 'ftello64',
+    'ino64_t', 'mkostemp64', 'mkostemps64', 'mkstemp64', 'mkstemps64', 'off64_t', 'tmpfile64',
+    'strfromf128', 'strfromf32', 'strfromf32x', 'strfromf64', 'strfromf64x', 'strtod_l',
+    'strtof128', 'strtof128_l', 'strtof32', 'strtof32_l', 'strtof32x', 'strtof32x_l', 'strtof64',
+    'strtof64_l', 'strtof64x', 'strtof64x_l', 'strtof_l', 'strtol_l', 'strtold_l', 'strtoll_l',
+    'strtoul_l', 'strtoull_l',
 ]
 
 # The C standard reserves all names like '__FILE__' and '_Complex' for the compiler and standard

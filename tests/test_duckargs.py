@@ -532,6 +532,25 @@ class TestDuckargs(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(result.stdout.splitlines(), [f'{name}: {name}' for name in names])
 
+    # Names only declared by recent C libraries, or if _GNU_SOURCE is defined
+    EXTENSION_NAMES = ['basename', 'strcasestr', 'strchrnul', 'memmem', 'mempcpy', 'fopencookie', 'strfromd',
+                       'cookie_io_functions_t', 'off64_t', 'qsort_r', 'SEEK_DATA', 'call_once', 'once_flag',
+                       'ONCE_FLAG_INIT', 'free_sized', 'memalignment', 'memset_explicit']
+
+    def test_c_extension_names_renamed(self):
+        # Checked without a compiler, since most installed C libraries only declare some of these
+        opts = process_args(_is_c_reserved_str, ['duckargs'] + self.EXTENSION_NAMES)
+        self.assertEqual([o.var_name for o in opts], [f'{name}val' for name in self.EXTENSION_NAMES])
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_c_extension_names_compile(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exe_path = self._compile_c(generate_c_code(['duckargs'] + self.EXTENSION_NAMES), tmpdir,
+                                       extra_args=['-D_GNU_SOURCE'])
+            result = subprocess.run([exe_path] + self.EXTENSION_NAMES, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.stdout.splitlines(), [f'{name}: {name}' for name in self.EXTENSION_NAMES])
+
     def test_c_implementation_names_only(self):
         # Similar names that C does not reserve are not renamed
         opts = process_args(_is_c_reserved_str, ['duckargs', '_Foo', '__foo', '_foo', '_', 'foo__Bar'])
