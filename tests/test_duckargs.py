@@ -77,6 +77,27 @@ class TestDuckargs(unittest.TestCase):
     def test_normalize_names_python(self):
         self._run_python_test("normalize_names")
 
+    def test_digit_leading_options_python(self):
+        code = generate_python_code(['duckargs', '-n', '--32-bit', '8', '-d', '--3d'])
+        result = subprocess.run([sys.executable, '-c', code, '--32-bit', '16', '--3d'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ['16', 'True'])
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_digit_leading_options_c(self):
+        code = generate_c_code(['duckargs', '-n', '--32-bit', '8', '-d', '--3d'])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exe_path = self._compile_c(code, tmpdir)
+            result = subprocess.run([exe_path, '--32-bit', '16', '--3d'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), ['32_bit: 16', '3d: true'])
+
+    def test_digit_leading_options_collision(self):
+        for gen in (generate_python_code, generate_c_code):
+            with self.assertRaisesRegex(ValueError, "Option 'opt_3d' was defined more than once"):
+                gen(['duckargs', '-d', '--3d', '-o', '--opt-3d'])
+
     def test_many_opts_c(self):
         self._run_c_test("many_opts")
 
