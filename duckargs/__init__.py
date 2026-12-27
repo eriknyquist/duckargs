@@ -75,6 +75,10 @@ def _is_int(arg):
 def _is_float(arg):
     return _FLOAT_RGX.fullmatch(arg) is not None
 
+# The second '?' in a C trigraph. In C standards before C23, these are replaced with another
+# character, even inside strings (e.g. '??/' is replaced with a backslash)
+_C_TRIGRAPH_RGX = re.compile(r"(?<=\?)\?(?=[=/'()!<>-])")
+
 def _c_string(value, is_format=False):
     """
     Return value as a C string literal, with special characters escaped
@@ -84,6 +88,7 @@ def _c_string(value, is_format=False):
     """
     value = value.replace('\\', '\\\\').replace('"', '\\"')
     value = value.replace('\n', '\\n').replace('\r', '\\r').replace('\t', '\\t')
+    value = _C_TRIGRAPH_RGX.sub(r'\\?', value)
     if is_format:
         value = value.replace('%', '%%')
 

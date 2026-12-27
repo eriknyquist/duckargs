@@ -224,6 +224,35 @@ class TestDuckargs(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("must be one of ['100%', 'b\"c']", result.stdout)
 
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_c_trigraphs(self):
+        # Trigraphs in values must not be replaced, or cause compiler warnings
+        values = [f'a??{c}b' for c in "=/'()!<>-"] + ['????/', '??/??/', '\\??/', '??/', '??', 'what?']
+        args = ['duckargs']
+        expected = []
+        for short, value in zip(string.ascii_letters, values):
+            args += [f'-{short}', value]
+            expected.append(f'{short}: {value}')
+
+        # Choices are also used in usage text and error messages
+        args += ['-Z', "x??,??/,y"]
+        expected.append('Z: ??/')
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # gcc only replaces trigraphs if a specific C standard is selected
+            for i, extra_args in enumerate(([], ['-std=c99'])):
+                with self.subTest(extra_args=extra_args):
+                    exe_path = self._compile_c(generate_c_code(args), tmpdir, f'prog{i}', extra_args)
+                    result = subprocess.run([exe_path, '-Z', '??/'], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), expected)
+
+                    result = subprocess.run([exe_path, '-h'], capture_output=True, text=True)
+                    self.assertIn('[x??|??/|y]', result.stdout)
+
+                    result = subprocess.run([exe_path, '-Z', 'bad'], capture_output=True, text=True)
+                    self.assertIn("must be one of ['x??', '??/', 'y']", result.stdout)
+
     # Help option scenarios: (duckargs args, [(program args, expected stdout substring), ...]).
     # Every program invocation is expected to exit with status 0.
     HELP_SCENARIOS_COMMON = [
@@ -258,7 +287,7 @@ class TestDuckargs(unittest.TestCase):
                 with self.subTest(duckargs_args=duckargs_args, prog_args=prog_args):
                     self._check_help_scenario_output([sys.executable, '-c', code] + prog_args, expected)
 
-    def _compile_c(self, code, tmpdir, name='prog'):
+    def _compile_c(self, code, tmpdir, name='prog', extra_args=()):
         """
         Compile generated C code with gcc, and return the path to the executable
         """
@@ -267,7 +296,7 @@ class TestDuckargs(unittest.TestCase):
         with open(src_path, 'w') as fh:
             fh.write(code)
 
-        result = subprocess.run(['gcc', '-Wall', '-Werror', '-o', exe_path, src_path],
+        result = subprocess.run(['gcc', '-Wall', '-Werror', *extra_args, '-o', exe_path, src_path],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         return exe_path
