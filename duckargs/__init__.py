@@ -183,6 +183,10 @@ class CmdlineOpt(object):
             if self.opt is None:
                 raise ValueError(f"long option ({arg}) is not allowed without short option")
 
+            # Without at least one usable character, there is nothing to name the variable after
+            if not cleaned_arg.strip('-'):
+                raise ValueError(f"long option ({arg}) must contain at least one letter, number or underscore")
+
             if self.longopt is None:
                 self.longopt = cleaned_arg
             else:
@@ -191,6 +195,9 @@ class CmdlineOpt(object):
         elif arg.startswith('-') and not is_number:
             if len(arg) > 2:
                 raise ValueError(f"short option ({arg}) must have exactly one character after the dash (-)")
+
+            if not cleaned_arg.strip('-'):
+                raise ValueError(f"short option ({arg}) must be a letter, number or underscore")
 
             if self.opt is None:
                 self.opt = cleaned_arg

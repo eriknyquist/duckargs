@@ -422,6 +422,23 @@ class TestDuckargs(unittest.TestCase):
         self.assertRaises(ValueError, generate_python_code, ['duckargs', '-a', '--apple', '3', '-ya'])
         self.assertRaises(ValueError, generate_python_code, ['duckargs', 'a', 'b', 'c', '-apple'])
 
+    def test_option_without_usable_characters(self):
+        # Options with no characters that can be used in a variable name must be rejected
+        for gen in (generate_python_code, generate_c_code):
+            for args in (['-'], ['-?'], ['-\t'], ['- ', '--a'], ['-\u00e9', '--name', '5'], ['a', '-', '5']):
+                with self.subTest(gen=gen.__name__, args=args):
+                    with self.assertRaisesRegex(ValueError, "short option .* must be a letter, number or underscore"):
+                        gen(['duckargs'] + args)
+
+            for args in (['-a', '--'], ['-a', '---'], ['-a', '--?'], ['-a', '--\u00e9', '5']):
+                with self.subTest(gen=gen.__name__, args=args):
+                    with self.assertRaisesRegex(ValueError, "long option .* must contain at least one letter"):
+                        gen(['duckargs'] + args)
+
+            # Unusable characters are still replaced if there are usable ones too
+            self.assertIn('foo_bar', gen(['duckargs', '-a', '--foo+bar']))
+            self.assertIn("'-_'" if gen is generate_python_code else "case '_':", gen(['duckargs', '-_']))
+
     @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
     def test_c_names_used_by_generated_code(self):
         # Option names that clash with names used by the generated code itself, or declared by
