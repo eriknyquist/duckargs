@@ -639,6 +639,44 @@ class TestDuckargs(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(result.stdout.splitlines(), expected)
 
+    def test_c_out_of_range_numbers(self):
+        # Numbers that do not fit in the C type must be rejected, not silently changed
+        for ctype, values in (('long int', ['9223372036854775808', '-9223372036854775809', '0xFFFFFFFFFFFFFFFF',
+                                            '0x8000000000000000', '9' * 5000]),
+                              ('float', ['1e999', '-1e999', '1e39', '-3.5e38', '1e-999', '1e-60', '0.1e-60'])):
+            for value in values:
+                for args in (['-n', '--num', value], [value]):
+                    with self.subTest(value=value[:30], args=len(args)):
+                        with self.assertRaisesRegex(ValueError, f"out of range for a C '{ctype}'"):
+                            generate_c_code(['duckargs'] + args)
+
+        # Python has no such limits for ints
+        self.assertIn('default=9223372036854775808', generate_python_code(['duckargs', '-n', '9223372036854775808']))
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    @unittest.skipIf(os.name == 'nt', "long int has 32 bits on Windows")
+    def test_c_largest_and_smallest_numbers(self):
+        # Numbers at the limits must compile without warnings, and keep their value
+        ints = ['9223372036854775807', '-9223372036854775807', '-9223372036854775808',
+                '0x7FFFFFFFFFFFFFFF', '-0x8000000000000000', '-0x80000000', '-0XFFFFFFFF', '-0x7FFFFFFF',
+                '-0x100000000', '0xFFFFFFFF', '-0', '+5']
+        floats = [('3.4028234e38', '340282346638528859811704183484516925440.0000'),
+                  ('-3.4028234e38', '-340282346638528859811704183484516925440.0000'),
+                  ('1e-45', '0.0000'), ('0.0', '0.0000'), ('0e999', '0.0000')]
+
+        args = ['duckargs']
+        expected = []
+        for short, value, shown in zip(string.ascii_letters, ints + [f[0] for f in floats],
+                                       [str(int(i, 0)) for i in ints] + [f[1] for f in floats]):
+            args += [f'-{short}', value]
+            expected.append(f'{short}: {shown}')
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exe_path = self._compile_c(generate_c_code(args), tmpdir)
+            result = subprocess.run([exe_path], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), expected)
+
     @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
     def test_c_negative_positional_after_double_dash(self):
         # With options, getopt needs '--' before a negative positional value (documented in README)

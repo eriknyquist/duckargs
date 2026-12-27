@@ -4,6 +4,7 @@ import sys
 import os
 import re
 import shlex
+import struct
 import itertools
 from keyword import iskeyword
 
@@ -575,6 +576,62 @@ def generate_python_code(argv=None):
 
     return PYTHON_TEMPLATE.format(comment, optlines, printlines, parser_args)
 
+# Range of 'long int' in C, on systems where it has 64 bits
+_C_LONG_MIN = -(2 ** 63)
+_C_LONG_MAX = (2 ** 63) - 1
+
+def _c_int_in_range(value):
+    try:
+        return _C_LONG_MIN <= int(value, 0) <= _C_LONG_MAX
+    except ValueError:
+        # Python refuses to convert decimal strings with thousands of digits
+        return False
+
+def _c_int_literal(value):
+    """
+    Return an int value as C code. C has no negative literals, only negated positive numbers, so a
+    few negative values must be written differently to have the right value
+
+    :param str value: int value, must be in range
+    """
+    number = int(value, 0)
+
+    if number == _C_LONG_MIN:
+        # The positive number is too large
+        return f"{_C_LONG_MIN + 1} - 1"
+
+    if 'x' in value.lower() and -(2 ** 32) < number <= -(2 ** 31):
+        # The positive number is an unsigned int if it is written in hex, so negating it would give
+        # another positive number
+        return value + "L"
+
+    return value
+
+def _c_float_in_range(value):
+    try:
+        # Convert to single precision, like the C compiler does
+        converted = struct.unpack('f', struct.pack('f', float(value)))[0]
+    except OverflowError:
+        return False
+
+    # Values that are too small become 0
+    is_zero = re.search(r"[1-9]", re.split(r"[eE]", value)[0]) is None
+    return converted not in (float('inf'), float('-inf')) and (converted != 0 or is_zero)
+
+def _check_c_number_ranges(processed_args):
+    """
+    Raise ValueError if any numeric value does not fit in the C type used for it. C compilers
+    accept these, but the program would have a different default value to the one requested
+
+    :param list processed_args: List of CmdlineOpt instances
+    """
+    for o in processed_args:
+        if o.type == ArgType.INT and not _c_int_in_range(o.value):
+            raise ValueError(f"value for '{o.desc}' ({o.value}) is out of range for a C 'long int'")
+
+        if o.type == ArgType.FLOAT and not _c_float_in_range(o.value):
+            raise ValueError(f"value for '{o.desc}' ({o.value}) is out of range for a C 'float'")
+
 def _set_c_choices_var_names(processed_args):
     """
     Set the name of the C array that holds the choices, for each option that has choices. This is
@@ -866,6 +923,7 @@ def generate_c_code(argv=None):
         argv = sys.argv
 
     processed_args = process_args(_is_c_reserved_str, argv)
+    _check_c_number_ranges(processed_args)
     _set_c_choices_var_names(processed_args)
 
     long_opts = []
@@ -893,6 +951,7 @@ def generate_c_code(argv=None):
 
         elif arg.type == ArgType.INT:
             typename = "long int"
+            value = _c_int_literal(value)
 
         elif arg.type in [ArgType.STRING, ArgType.FILE]:
             typename = "char"
