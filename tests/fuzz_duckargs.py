@@ -188,7 +188,9 @@ def _args_strategy(lang):
     # out because the OS does not allow it in arguments.
     special = st.sampled_from(list("a019-_=?:+'\"\\%{}(),.;/*# \n\r\t\x0b\x0c\x1b") + ['\u2028', '\u0663', '\udcff'])
     ordinary = st.characters(exclude_characters='\0', exclude_categories=['Cs'])
-    text = st.text(st.one_of(special, special, ordinary), max_size=6)
+    # Not st.text(), which merges these into a single set of characters, so that the special ones
+    # are almost never chosen
+    text = st.lists(st.one_of(special, special, ordinary), max_size=6).map(''.join)
 
     name = st.one_of(st.sampled_from(names), st.from_regex(r'[a-z][a-z0-9_-]{0,5}', fullmatch=True), text)
 
