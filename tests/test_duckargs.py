@@ -502,6 +502,37 @@ class TestDuckargs(unittest.TestCase):
                     self.assertEqual(result.returncode == 0, succeeds, result.stdout + result.stderr)
                     self.assertIn(expected, result.stdout)
 
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_c_choices_array_name_clash(self):
+        # The array of choices for 'a' is normally named 'a_choices', which must not clash with
+        # other options or positionals, or with the arrays for other options
+        scenarios = [
+            (['-a', 'x,y', '-b', '--a_choices'],
+             ['-a', 'y', '-b'], ['a: y', 'a_choices: true']),
+            (['-b', '--a-choices', '5', '-a', 'x,y'],
+             ['-a', 'y'], ['a_choices: 5', 'a: y']),
+            (['-a', 'x,y', '-b', '--a_choices', 'p,q', '-c', '--a_choicesval', 'r,s'],
+             ['-a', 'y', '-b', 'q', '-c', 's'], ['a: y', 'a_choices: q', 'a_choicesval: s']),
+            (['a_choices', '-a', 'x,y'],
+             ['-a', 'y', 'foo'], ['a_choices: foo', 'a: y']),
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for i, (duckargs_args, prog_args, expected) in enumerate(scenarios):
+                with self.subTest(duckargs_args=duckargs_args):
+                    exe_path = self._compile_c(generate_c_code(['duckargs'] + duckargs_args), tmpdir, f'prog{i}')
+                    result = subprocess.run([exe_path] + prog_args, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), expected)
+
+                    # Choices are still enforced
+                    result = subprocess.run([exe_path, '-a', 'bad', 'foo'], capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("must be one of ['x', 'y']", result.stdout)
+
+        # The usual name is used if there is no clash
+        self.assertIn('static char *a_choices[] =', generate_c_code(['duckargs', '-a', 'x,y']))
+
     def test_negative_and_exponent_float_values(self):
         # Negative floats are option values, and numeric positional values are not modified
         opts = process_args(lambda x: False, ['duckargs', '1e-5', '-1.5', '-f', '--fval', '-2.5', '-g', '-1e-3'])

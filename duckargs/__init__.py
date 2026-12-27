@@ -116,6 +116,7 @@ class CmdlineOpt(object):
         self.var_name = None
         self.desc = None
         self.choices = None
+        self.choices_var_name = None # Only used for C, set by _set_c_choices_var_names
 
     def finalize(self, positional_counter):
         """
@@ -538,6 +539,27 @@ def generate_python_code(argv=None):
 
     return PYTHON_TEMPLATE.format(comment, optlines, printlines, parser_args)
 
+def _set_c_choices_var_names(processed_args):
+    """
+    Set the name of the C array that holds the choices, for each option that has choices. This is
+    normally '<var_name>_choices', but the user may have an option with that name too
+    (e.g. '-a x,y -b --a_choices'), in which case 'val' is appended until the name is unique
+
+    :param list processed_args: List of CmdlineOpt instances
+    """
+    used_names = {o.var_name for o in processed_args}
+
+    for o in processed_args:
+        if o.choices is None:
+            continue
+
+        name = f"{o.var_name}_choices"
+        while name in used_names:
+            name += "val"
+
+        used_names.add(name)
+        o.choices_var_name = name
+
 def _generate_c_opt_lines(arg, desc=None, optarg='optarg'):
     ret = []
 
@@ -569,7 +591,7 @@ def _generate_c_opt_lines(arg, desc=None, optarg='optarg'):
         if arg.choices is not None:
             ret.append(f"for (int choice_idx = 0; choice_idx < {len(arg.choices)}; choice_idx++)")
             ret.append(f"{{")
-            ret.append(f"    if (0 == strcmp({arg.var_name}_choices[choice_idx], {arg.var_name}))")
+            ret.append(f"    if (0 == strcmp({arg.choices_var_name}[choice_idx], {arg.var_name}))")
             ret.append(f"    {{")
             ret.append(f"        break;")
             ret.append(f"    }}")
@@ -808,6 +830,7 @@ def generate_c_code(argv=None):
         argv = sys.argv
 
     processed_args = process_args(_is_c_reserved_str, argv)
+    _set_c_choices_var_names(processed_args)
 
     long_opts = []
     has_flags = False
@@ -846,7 +869,7 @@ def generate_c_code(argv=None):
             elif arg.choices is not None:
                 value = _c_string(arg.choices[0])
                 choicestrings = ", ".join([_c_string(c) for c in arg.choices])
-                decls += f"static char *{arg.var_name}_choices[] = {{{choicestrings}}};\n"
+                decls += f"static char *{arg.choices_var_name}[] = {{{choicestrings}}};\n"
                 has_choices = True
 
         decls += f"static {typename} {varname} = {value};\n"
