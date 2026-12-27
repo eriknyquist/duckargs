@@ -1,12 +1,13 @@
 import os
 import shutil
+import string
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
 
-from duckargs import generate_python_code, generate_c_code, process_args, ArgType
+from duckargs import generate_python_code, generate_c_code, process_args, ArgType, _is_c_reserved_str
 
 
 TEST_DATA_DIR = os.path.join(os.path.dirname(__file__), "test_data")
@@ -455,6 +456,37 @@ class TestDuckargs(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             expected = ['num: 8'] + [f'{name}: {i}' for i, name in enumerate(names)]
             self.assertEqual(result.stdout.splitlines(), expected)
+
+    @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
+    def test_c_names_declared_by_headers(self):
+        # Types, macros, functions and compiler-specific names must be renamed, for options and
+        # for positional arguments (which can include different headers)
+        names = ['NULL', 'EXIT_SUCCESS', 'BUFSIZ', 'RAND_MAX', 'SEEK_SET', 'MB_CUR_MAX', 'P_tmpdir',
+                 'BIG_ENDIAN', 'uint', 'pid_t', 'off_t', 'fd_set', 'div_t', 'va_list', 'locale_t',
+                 'select', 'valloc', 'ffsl', 'getc_unlocked', 'asm', 'linux', 'unix',
+                 '_Complex', '_Atomic', '_Alignas', '__FILE__', '__attribute__', '__int8_t']
+
+        options = []
+        for i, (short, name) in enumerate(zip(string.ascii_letters, names)):
+            options += [f'-{short}', f'--{name}', f'x{i},y']
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exe_path = self._compile_c(generate_c_code(['duckargs'] + options), tmpdir, 'options')
+            result = subprocess.run([exe_path, '--uint', 'y'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            # Only the variables are renamed, not the options, or the names that are printed
+            expected = [f"{name}: {'y' if name == 'uint' else f'x{i}'}" for i, name in enumerate(names)]
+            self.assertEqual(result.stdout.splitlines(), expected)
+
+            exe_path = self._compile_c(generate_c_code(['duckargs'] + names), tmpdir, 'positionals')
+            result = subprocess.run([exe_path] + names, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.stdout.splitlines(), [f'{name}: {name}' for name in names])
+
+    def test_c_implementation_names_only(self):
+        # Similar names that C does not reserve are not renamed
+        opts = process_args(_is_c_reserved_str, ['duckargs', '_Foo', '__foo', '_foo', '_', 'foo__Bar'])
+        self.assertEqual([o.var_name for o in opts], ['_Fooval', '__fooval', '_foo', '_', 'foo__Bar'])
 
     @unittest.skipIf(shutil.which('gcc') is None, "gcc not available")
     def test_c_choices_option_named_i(self):

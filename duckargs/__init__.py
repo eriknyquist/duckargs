@@ -347,6 +347,8 @@ _C_GENERATED_CODE_NAMES = [
     # stdbool.h, and C23 keywords
     'true', 'false', 'inline', 'nullptr', 'constexpr', 'typeof', 'typeof_unqual', 'alignas', 'alignof',
     'static_assert', 'thread_local',
+    # GNU C keyword, and macros that gcc predefines
+    'asm', 'linux', 'unix',
     # stdio.h
     'printf', 'fprintf', 'sprintf', 'snprintf', 'vprintf', 'vfprintf', 'vsprintf', 'vsnprintf',
     'scanf', 'fscanf', 'sscanf', 'vscanf', 'vfscanf', 'vsscanf', 'puts', 'fputs', 'putchar', 'putc',
@@ -356,6 +358,11 @@ _C_GENERATED_CODE_NAMES = [
     'stdout', 'stderr', 'fdopen', 'fileno', 'popen', 'pclose', 'getline', 'getdelim', 'dprintf',
     'fmemopen', 'open_memstream', 'tempnam', 'ctermid', 'flockfile', 'funlockfile', 'ftrylockfile',
     'getw', 'putw', 'renameat', 'asprintf', 'vasprintf', 'fseeko', 'ftello', 'FILE', 'EOF',
+    'setbuffer', 'setlinebuf', 'tmpnam_r', 'vdprintf', 'clearerr_unlocked', 'feof_unlocked',
+    'ferror_unlocked', 'fflush_unlocked', 'fgetc_unlocked', 'fileno_unlocked', 'fputc_unlocked',
+    'fread_unlocked', 'fwrite_unlocked', 'getc_unlocked', 'getchar_unlocked', 'putc_unlocked',
+    'putchar_unlocked', 'fpos_t', 'va_list', 'BUFSIZ', 'FILENAME_MAX', 'FOPEN_MAX', 'L_ctermid',
+    'L_tmpnam', 'P_tmpdir', 'SEEK_CUR', 'SEEK_END', 'SEEK_SET', 'TMP_MAX',
     # stdlib.h
     'exit', 'abort', 'atexit', 'at_quick_exit', 'quick_exit', 'malloc', 'calloc', 'realloc', 'free',
     'aligned_alloc', 'atoi', 'atol', 'atoll', 'atof', 'strtol', 'strtoll', 'strtoul', 'strtoull',
@@ -365,6 +372,22 @@ _C_GENERATED_CODE_NAMES = [
     'posix_memalign', 'drand48', 'erand48', 'lrand48', 'nrand48', 'mrand48', 'jrand48', 'srand48',
     'seed48', 'lcong48', 'initstate', 'setstate', 'rand_r', 'grantpt', 'unlockpt', 'ptsname',
     'posix_openpt', 'a64l', 'l64a', 'ecvt', 'fcvt', 'gcvt', 'getsubopt', 'reallocarray', 'alloca',
+    'arc4random', 'arc4random_buf', 'arc4random_uniform', 'clearenv', 'getloadavg', 'mkstemps',
+    'on_exit', 'rpmatch', 'strtoq', 'strtouq', 'valloc', 'qecvt', 'qfcvt', 'qgcvt', 'ecvt_r', 'fcvt_r',
+    'qecvt_r', 'qfcvt_r', 'random_r', 'srandom_r', 'initstate_r', 'setstate_r', 'drand48_r',
+    'erand48_r', 'lrand48_r', 'nrand48_r', 'mrand48_r', 'jrand48_r', 'srand48_r', 'seed48_r',
+    'lcong48_r', 'div_t', 'ldiv_t', 'lldiv_t', 'NULL', 'EXIT_FAILURE', 'EXIT_SUCCESS', 'MB_CUR_MAX',
+    'RAND_MAX', 'WCONTINUED', 'WEXITED', 'WNOHANG', 'WNOWAIT', 'WSTOPPED', 'WUNTRACED',
+    # sys/types.h, sys/select.h and endian.h (included by glibc's stdlib.h)
+    'select', 'pselect', 'uint', 'ulong', 'ushort', 'u_char', 'u_int', 'u_long', 'u_short',
+    'u_int8_t', 'u_int16_t', 'u_int32_t', 'u_int64_t', 'quad_t', 'u_quad_t', 'register_t', 'blkcnt_t',
+    'blksize_t', 'caddr_t', 'clock_t', 'clockid_t', 'daddr_t', 'dev_t', 'fd_mask', 'fd_set',
+    'fsblkcnt_t', 'fsfilcnt_t', 'fsid_t', 'gid_t', 'id_t', 'ino_t', 'key_t', 'loff_t', 'mode_t',
+    'nlink_t', 'off_t', 'pid_t', 'sigset_t', 'suseconds_t', 'timer_t', 'uid_t', 'pthread_t',
+    'pthread_attr_t', 'pthread_barrier_t', 'pthread_barrierattr_t', 'pthread_cond_t',
+    'pthread_condattr_t', 'pthread_key_t', 'pthread_mutex_t', 'pthread_mutexattr_t', 'pthread_once_t',
+    'pthread_rwlock_t', 'pthread_rwlockattr_t', 'pthread_spinlock_t', 'FD_SETSIZE', 'NFDBITS',
+    'BIG_ENDIAN', 'LITTLE_ENDIAN', 'PDP_ENDIAN', 'BYTE_ORDER',
     # string.h, and strings.h (included by glibc's string.h)
     'strcmp', 'strncmp', 'strcpy', 'strncpy', 'strcat', 'strncat', 'strlen', 'strnlen', 'strchr',
     'strrchr', 'strstr', 'strspn', 'strcspn', 'strpbrk', 'strtok', 'strtok_r', 'strerror',
@@ -372,9 +395,17 @@ _C_GENERATED_CODE_NAMES = [
     'memchr', 'memccpy', 'stpcpy', 'stpncpy', 'strsignal', 'strsep', 'strlcpy', 'strlcat',
     'strcasecmp', 'strncasecmp', 'index', 'rindex', 'bcmp', 'bcopy', 'bzero', 'ffs', 'explicit_bzero',
     'stricmp', 'strnicmp', 'strlwr', 'strupr', 'strrev', 'strset', 'strnset',
+    'ffsl', 'ffsll', 'locale_t', 'strcasecmp_l', 'strncasecmp_l', 'strcoll_l', 'strerror_l', 'strxfrm_l',
 ]
 
+# The C standard reserves all names like '__FILE__' and '_Complex' for the compiler and standard
+# library. There are hundreds of them, and they are different for each compiler
+_C_IMPLEMENTATION_NAME_RGX = re.compile(r"_[_A-Z]")
+
 def _is_c_reserved_str(var_name):
+    if _C_IMPLEMENTATION_NAME_RGX.match(var_name):
+        return True
+
     return var_name in _C_GENERATED_CODE_NAMES or var_name in [
         'bool', '_Bool', 'char', 'unsigned', 'short', 'int', 'long', 'size_t', 'ssize_t',
         'time_t', 'float', 'double', 'long', 'wchar_t', 'void', 'int8_t', 'uint8_t',
