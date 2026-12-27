@@ -325,6 +325,26 @@ class TestDuckargs(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn('Erik K. Nyquist', result.stdout)
 
+    def test_non_utf8_arguments(self):
+        # '\udcff' is how python represents the byte 0xff in sys.argv
+        for gen in (generate_python_code, generate_c_code):
+            for args in (['\udcff'], ['-a', '\udcff'], ['-a', 'x,\udcff'], ['-\udcff'], ['-a', '--foo\udcff']):
+                with self.subTest(gen=gen.__name__, args=ascii(args)):
+                    with self.assertRaisesRegex(ValueError, "is not valid UTF-8 text"):
+                        gen(['duckargs'] + args)
+
+            # Other non-ASCII characters are allowed
+            self.assertIn('caf\u00e9 \U0001f600', gen(['duckargs', '-a', 'caf\u00e9 \U0001f600']))
+
+    @unittest.skipIf(os.name == 'nt', "arguments are not bytes on Windows")
+    def test_cli_non_utf8_arguments(self):
+        for entry_point in ('duckargs_python', 'duckargs_c'):
+            with self.subTest(entry_point=entry_point):
+                result = self._run_cli(entry_point, ['-a', '\udcff'])
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, '')
+                self.assertIn(r"Error: argument ('\udcff') is not valid UTF-8 text", result.stderr)
+
     def test_positional_numbering_not_affected_by_previous_error(self):
         # A failed call must not affect the generated names in the next call
         for gen in (generate_python_code, generate_c_code):

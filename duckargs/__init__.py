@@ -269,6 +269,13 @@ def process_args(reserved_str_check, argv=None):
     positional_counter = itertools.count()
 
     for arg in argv[1:]:
+        # Bytes in sys.argv that cannot be decoded are represented by surrogate characters, which
+        # cannot be written to a source file. Use ascii() so that the error can always be printed
+        try:
+            arg.encode('utf-8')
+        except UnicodeEncodeError:
+            raise ValueError(f"argument ({ascii(arg)}) is not valid UTF-8 text") from None
+
         status = curr.add_arg(arg)
         if status != CmdlineOpt.SUCCESS:
             curr.finalize(positional_counter)
