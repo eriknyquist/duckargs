@@ -3,3 +3,4 @@ build
 twine
 coverage
 hypothesis
+rst2pdf
