@@ -8,7 +8,7 @@ duckargs |duck|
 .. |tests_badge| image:: https://github.com/eriknyquist/duckargs/actions/workflows/tests.yml/badge.svg
 .. |cov_badge| image:: https://github.com/eriknyquist/duckargs/actions/workflows/coverage.yml/badge.svg
 .. |version_badge| image:: https://badgen.net/pypi/v/duckargs
-.. |license_badge| image:: https://badgen.net/pypi/license/duckargs
+.. |license_badge| image:: https://img.shields.io/pypi/l/duckargs
 .. |downloads_badge| image:: https://static.pepy.tech/badge/duckargs
 .. |conda_badge| image:: https://img.shields.io/conda/dn/conda-forge/duckargs.svg?label=conda-forge
 
